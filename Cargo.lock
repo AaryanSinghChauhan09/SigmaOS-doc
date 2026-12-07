@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "SigmaOS-mint-doc"
+name = "SigmaOS-doc"
 version = "0.1.0"

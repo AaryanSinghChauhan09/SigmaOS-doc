@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! SigmaOS-mint-doc: mint doc component model.
+//! SigmaOS-doc: doc component model.
 //!
 //! Real implementation: docs, events, validation, deterministic storage.
 //! Replaces the placeholder stub.
@@ -24,7 +24,7 @@ pub struct Event {
 }
 
 #[derive(Debug)]
-pub enum MintDocError {
+pub enum DocError {
     EmptyDocName,
     DuplicateDoc(String),
     EmptyEventSubject,
@@ -32,7 +32,7 @@ pub enum MintDocError {
     CorruptLine(usize),
 }
 
-impl fmt::Display for MintDocError {
+impl fmt::Display for DocError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyDocName => write!(f, "doc name must not be empty"),
@@ -44,15 +44,15 @@ impl fmt::Display for MintDocError {
     }
 }
 
-impl std::error::Error for MintDocError {}
+impl std::error::Error for DocError {}
 
-pub struct MintDoc {
+pub struct DocStore {
     pub name: String,
     docs: BTreeMap<String, Doc>,
     events: BTreeMap<String, Event>,
 }
 
-impl MintDoc {
+impl DocStore {
     pub fn new(name: impl Into<String>) -> Self {
         Self {
             name: name.into(),
@@ -61,13 +61,13 @@ impl MintDoc {
         }
     }
 
-    pub fn add_doc(&mut self, item: Doc) -> Result<(), MintDocError> {
+    pub fn add_doc(&mut self, item: Doc) -> Result<(), DocError> {
         if item.name.trim().is_empty() {
-            return Err(MintDocError::EmptyDocName);
+            return Err(DocError::EmptyDocName);
         }
         let id = item.id.clone();
         if self.docs.contains_key(&id) {
-            return Err(MintDocError::DuplicateDoc(id.clone()));
+            return Err(DocError::DuplicateDoc(id.clone()));
         }
         self.docs.insert(id, item);
         Ok(())
@@ -81,9 +81,9 @@ impl MintDoc {
         self.docs.get(id)
     }
 
-    pub fn add_event(&mut self, event: Event) -> Result<(), MintDocError> {
+    pub fn add_event(&mut self, event: Event) -> Result<(), DocError> {
         if event.subject.trim().is_empty() {
-            return Err(MintDocError::EmptyEventSubject);
+            return Err(DocError::EmptyEventSubject);
         }
         self.events.insert(event.id.clone(), event);
         Ok(())
@@ -137,15 +137,15 @@ impl MintDoc {
 
     /// Load items and events previously written by `save_to`.
     /// Missing files yield an empty store; malformed lines are rejected.
-    pub fn load_from(path: &std::path::Path) -> Result<Self, MintDocError> {
+    pub fn load_from(path: &std::path::Path) -> Result<Self, DocError> {
         let mut store = Self::new("default");
         let text = match std::fs::read_to_string(path) {
             Ok(t) => t,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(store),
-            Err(e) => return Err(MintDocError::Io(e)),
+            Err(e) => return Err(DocError::Io(e)),
         };
         for (lineno, line) in text.lines().enumerate() {
-            let bad = || MintDocError::CorruptLine(lineno + 1);
+            let bad = || DocError::CorruptLine(lineno + 1);
             let fields: Vec<&str> = line.split('\t').collect();
             match fields.as_slice() {
                 ["M", id, name, kind, detail] => {
@@ -191,15 +191,15 @@ mod tests {
 
     #[test]
     fn test_create() {
-        let m = MintDoc::new("MintDoc");
-        assert_eq!(m.name, "MintDoc");
+        let m = DocStore::new("DocStore");
+        assert_eq!(m.name, "DocStore");
         assert_eq!(m.doc_count(), 0);
         assert_eq!(m.event_count(), 0);
     }
 
     #[test]
     fn test_add_doc() {
-        let mut m = MintDoc::new("MintDoc");
+        let mut m = DocStore::new("DocStore");
         m.add_doc(sample_doc("a1", "Alpha")).unwrap();
         assert_eq!(m.doc_count(), 1);
         assert!(m.get_doc("a1").is_some());
@@ -207,20 +207,20 @@ mod tests {
 
     #[test]
     fn test_empty_name_rejected() {
-        let mut m = MintDoc::new("MintDoc");
+        let mut m = DocStore::new("DocStore");
         assert!(m.add_doc(sample_doc("x", "   ")).is_err());
     }
 
     #[test]
     fn test_duplicate_rejected() {
-        let mut m = MintDoc::new("MintDoc");
+        let mut m = DocStore::new("DocStore");
         m.add_doc(sample_doc("x", "One")).unwrap();
         assert!(m.add_doc(sample_doc("x", "Two")).is_err());
     }
 
     #[test]
     fn test_event_validation() {
-        let mut m = MintDoc::new("MintDoc");
+        let mut m = DocStore::new("DocStore");
         let bad = Event {
             id: "e1".into(),
             subject: "".into(),
