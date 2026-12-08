@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! SigmaOS-doc — manual page index & lookup.
 //!
 //! Scans man page dirs (/usr/share/man/manN), parses NAME sections
