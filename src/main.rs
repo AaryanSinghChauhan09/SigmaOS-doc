@@ -1,164 +1,56 @@
-//! SigmaOS-doc — CLI over the persistent doc store.
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! sigmaos-man — manual page index CLI.
 //!
-//! Commands:
-//!   doc add <id> <name> [kind] [detail]
-//!   doc list
-//!   event add <id> <subject> [detail] [timestamp]
-//!   event list
-//!   stats
-//!
-//! Store location: `--store PATH`, `$SIGMAOS_DOC_STORE`, else
-//! `$XDG_STATE_HOME/sigmaos/doc.db`.
+//! Usage:
+//!   sigmaos-man whatis <name>      # one-line descriptions
+//!   sigmaos-man search <keyword>   # search descriptions
+//!   sigmaos-man count              # indexed page count
+//!   sigmaos-man build              # rebuild+count (alias for count)
 
-use std::path::PathBuf;
+use doc as lib;
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
-
-use doc::{Doc, DocStore, Event};
-
-fn fail(msg: impl std::fmt::Display) -> ExitCode {
-    eprintln!("sigmaos-doc: {msg}");
-    ExitCode::FAILURE
-}
-
-fn usage() -> ! {
-    eprintln!(
-        "usage: sigmaos-doc [--store PATH] <command>\n\
-         \n\
-         commands:\n\
-         \x20 doc add <id> <name> [kind] [detail]\n\
-         \x20 doc list\n\
-         \x20 event add <id> <subject> [detail] [timestamp]\n\
-         \x20 event list\n\
-         \x20 stats"
-    );
-    std::process::exit(2);
-}
-
-fn store_path(args: &[String]) -> Result<(PathBuf, Vec<String>), ExitCode> {
-    let mut path = std::env::var("SIGMAOS_DOC_STORE")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| {
-            std::env::var("XDG_STATE_HOME")
-                .ok()
-                .map(|d| PathBuf::from(d).join("sigmaos/doc.db"))
-        })
-        .or_else(|| {
-            std::env::var("HOME")
-                .ok()
-                .map(|h| PathBuf::from(h).join(".local/state/sigmaos/doc.db"))
-        })
-        .unwrap_or_else(|| PathBuf::from("doc.db"));
-    let mut rest = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--store" {
-            match it.next() {
-                Some(p) => path = PathBuf::from(p),
-                None => return Err(fail("--store requires a path")),
-            }
-        } else {
-            rest.push(a.clone());
-        }
-    }
-    Ok((path, rest))
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
-}
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--help" || a == "-h") {
-        usage();
-    }
-    let (path, rest) = match store_path(&args) {
-        Ok(v) => v,
-        Err(code) => return code,
-    };
-    let mut store = match DocStore::load_from(&path) {
-        Ok(s) => s,
-        Err(e) => return fail(format!("cannot load {}: {e}", path.display())),
-    };
-    let (cmd, rest) = match rest.split_first() {
-        Some((c, sub)) => (c.as_str(), sub),
-        None => usage(),
-    };
-
-    let mut dirty = false;
+    let args: Vec<String> = std::env::args().collect();
+    let cmd = args.get(1).map(String::as_str).unwrap_or("count");
+    let idx = lib::build_index(&lib::man_dirs());
     match cmd {
-        "doc" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, name) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(n)) => (i.clone(), n.clone()),
-                    _ => usage(),
-                };
-                let kind = rest.get(3).cloned().unwrap_or_else(|| "default".into());
-                let detail = rest.get(4).cloned().unwrap_or_default();
-                match store.add_doc(Doc {
-                    id,
-                    name,
-                    kind,
-                    detail,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+        "whatis" => {
+            if args.len() < 3 {
+                return ExitCode::from(2);
+            }
+            match lib::lookup(&idx, &args[2]) {
+                Some(pages) => {
+                    for p in pages {
+                        println!("{}", lib::whatis_line(p));
+                    }
+                    ExitCode::SUCCESS
+                }
+                None => {
+                    eprintln!("{}: no manual entry", args[2]);
+                    ExitCode::FAILURE
                 }
             }
-            Some("list") => {
-                for it in store.docs() {
-                    println!("{}\t{}\t{}\t{}", it.id, it.name, it.kind, it.detail);
-                }
-            }
-            _ => usage(),
-        },
-        "event" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, subject) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(s)) => (i.clone(), s.clone()),
-                    _ => usage(),
-                };
-                let detail = rest.get(3).cloned().unwrap_or_default();
-                let timestamp = match rest.get(4) {
-                    Some(t) => match t.parse::<u64>() {
-                        Ok(v) => v,
-                        Err(_) => return fail(format!("invalid timestamp: {t}")),
-                    },
-                    None => now(),
-                };
-                match store.add_event(Event {
-                    id,
-                    subject,
-                    detail,
-                    timestamp,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
-                }
-            }
-            Some("list") => {
-                for e in store.events() {
-                    println!("{}\t{}\t{}\t{}", e.id, e.subject, e.timestamp, e.detail);
-                }
-            }
-            _ => usage(),
-        },
-        "stats" => {
-            println!("docs: {}", store.doc_count());
-            println!("events: {}", store.event_count());
         }
-        _ => usage(),
-    }
-
-    if dirty {
-        if let Err(e) = store.save_to(&path) {
-            return fail(format!("cannot save {}: {e}", path.display()));
+        "search" | "apropos" => {
+            if args.len() < 3 {
+                return ExitCode::from(2);
+            }
+            let hits = lib::search(&idx, &args[2]);
+            for p in hits.iter().take(30) {
+                println!("{}", lib::whatis_line(p));
+            }
+            println!("# {} match(es)", hits.len());
+            ExitCode::SUCCESS
+        }
+        "count" | "build" | "stats" => {
+            let n = lib::count(&idx);
+            println!("{n} man page(s) indexed");
+            ExitCode::SUCCESS
+        }
+        _ => {
+            eprintln!("usage: sigmaos-man <whatis|search|count>");
+            ExitCode::from(2)
         }
     }
-    ExitCode::SUCCESS
 }
