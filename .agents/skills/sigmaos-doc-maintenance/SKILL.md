@@ -1,6 +1,6 @@
 ---
 name: sigmaos-doc-maintenance
-description: Maintain SigmaOS-doc (system): Documentation component for SigmaOS
+description: "Maintain SigmaOS-doc (system): Documentation component for SigmaOS"
 ---
 
 # SigmaOS-doc Maintenance & Parity Skill
