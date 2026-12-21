@@ -7,7 +7,7 @@ description = "manual page index & lookup"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-doc"]
 depends_on = ["SigmaOS-system"]
 
 [maturity]
