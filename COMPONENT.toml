@@ -3,7 +3,7 @@ name = "SigmaOS-doc"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "Documentation component for SigmaOS"
+description = "manual page index & lookup"
 upstream = []
 
 [contract]
