@@ -1,6 +1,6 @@
 # SigmaOS-doc Component Wiki
 
-Documentation component for SigmaOS
+manual page index & lookup
 
 ## Overview
 
