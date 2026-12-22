@@ -1,6 +1,6 @@
 # SigmaOS-doc
 
-- **Description:** Documentation component for SigmaOS
+- **Description:** manual page index & lookup
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~253 non-empty LOC
 - **Tests:** `tests/` present

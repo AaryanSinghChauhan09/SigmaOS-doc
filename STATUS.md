@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** Documentation component for SigmaOS
+- **Description:** manual page index & lookup
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-doc` · Version `0.1.0` · Kind `docs_site` · Category `Documentation`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No
