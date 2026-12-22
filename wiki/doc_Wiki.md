@@ -6,7 +6,7 @@ manual page index & lookup
 
 SigmaOS-doc is a SigmaOS component. **Language:** rust · **Tier:** 2 · **Stability:** beta
 
-**Provides:** `component`
+**Provides:** `sigmaos-doc`
 
 **Depends on:** `SigmaOS-system`
 
